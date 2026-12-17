@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Rapport d'analyse</title>
+<style>
+  body { font-family: sans-serif; margin: 2em; color: #222; }
+  h1, h2 { color: #e376d8; }
+  table { border-collapse: collapse; width: 100%; margin: 1em 0; }
+  th, td { border: 1px solid #ccc; padding: 6px 10px; text-align: left; }
+  th { background: #f0f0f0; }
+  pre { background: #f6f6f6; padding: 1em; overflow-x: auto; }
+  .badge { display: inline-block; padding: 2px 6px; border-radius: 3px; }
+</style>
+</head>
+<body>
+<h1>Rapport d'analyse de projet Python</h1>
+<p><strong>Projet :</strong> C:\Users\Admin\Documents\python_analyzer\example_projet<br>
+<strong>Date :</strong> 2026-12-17 11:39:04</p>
+
+<h2>Statistiques globales</h2>
+<table>
+<tr><th>Indicateur</th><th>Valeur</th></tr>
+<tr><td>fichiers_python</td><td>8</td></tr>
+<tr><td>fichiers_config</td><td>1</td></tr>
+<tr><td>autres_fichiers</td><td>1</td></tr>
+<tr><td>total_fichiers</td><td>10</td></tr>
+<tr><td>taille_totale</td><td>1.3 Ko</td></tr>
+<tr><td>repertoires</td><td>3</td></tr>
+<tr><td>fichiers_volumineux</td><td>0</td></tr>
+<tr><td>lignes_totales</td><td>57</td></tr>
+<tr><td>lignes_code</td><td>30</td></tr>
+<tr><td>lignes_commentaires</td><td>13</td></tr>
+<tr><td>lignes_vides</td><td>14</td></tr>
+<tr><td>fonctions</td><td>7</td></tr>
+<tr><td>classes</td><td>2</td></tr>
+<tr><td>modules_externes</td><td>5</td></tr>
+<tr><td>modules_stdlib</td><td>2</td></tr>
+</table>
+
+<h2>Arborescence</h2>
+<pre>example_projet/<br>├── models/<br>│   ├── __init__.py<br>│   └── user.py<br>├── tests/<br>│   └── test_basic.py<br>├── utils/<br>│   ├── __init__.py<br>│   └── helpers.py<br>├── README.md<br>├── broken.py<br>├── empty_file.py<br>├── main.py<br>└── requirements.txt</pre>
+
+<h2>Fichiers Python analysés</h2>
+<table>
+<tr><th>Fichier</th><th>Lignes</th><th>Code</th><th>Commentaires</th><th>Vides</th><th>Fonctions</th><th>Classes</th><th>Erreur</th></tr>
+<tr><td>broken.py</td><td>3</td><td>2</td><td>1</td><td>0</td><td>1</td><td>0</td><td>-</td></tr>
+<tr><td>empty_file.py</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>-</td></tr>
+<tr><td>main.py</td><td>18</td><td>12</td><td>2</td><td>4</td><td>1</td><td>0</td><td>-</td></tr>
+<tr><td>models\user.py</td><td>11</td><td>5</td><td>3</td><td>3</td><td>2</td><td>1</td><td>-</td></tr>
+<tr><td>models\__init__.py</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>-</td></tr>
+<tr><td>tests\test_basic.py</td><td>12</td><td>7</td><td>1</td><td>4</td><td>1</td><td>1</td><td>-</td></tr>
+<tr><td>utils\helpers.py</td><td>10</td><td>4</td><td>3</td><td>3</td><td>2</td><td>0</td><td>-</td></tr>
+<tr><td>utils\__init__.py</td><td>1</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td><td>-</td></tr>
+</table>
+
+<h2>Plus grandes fonctions</h2>
+<table>
+<tr><th>Nom</th><th>Fichier</th><th>Ligne</th><th>Lignes</th></tr>
+<tr><td>main</td><td>main.py</td><td>9</td><td>6</td></tr>
+<tr><td>to_dict</td><td>models\user.py</td><td>9</td><td>3</td></tr>
+<tr><td>greet</td><td>utils\helpers.py</td><td>3</td><td>3</td></tr>
+<tr><td>add</td><td>utils\helpers.py</td><td>8</td><td>3</td></tr>
+<tr><td>broken</td><td>broken.py</td><td>2</td><td>2</td></tr>
+<tr><td>__init__</td><td>models\user.py</td><td>6</td><td>2</td></tr>
+<tr><td>test_add</td><td>tests\test_basic.py</td><td>7</td><td>2</td></tr>
+</table>
+
+<h2>Plus grandes classes</h2>
+<table>
+<tr><th>Nom</th><th>Fichier</th><th>Ligne</th><th>Lignes</th></tr>
+<tr><td>User</td><td>models\user.py</td><td>3</td><td>9</td></tr>
+<tr><td>TestAdd</td><td>tests\test_basic.py</td><td>6</td><td>3</td></tr>
+</table>
+
+<h2>Dépendances</h2>
+<ul>
+<li><strong>Externes :</strong> SUPPORTED_FORMATS, User, add, config, requests</li>
+<li><strong>Stdlib :</strong> os, unittest</li>
+<li><strong>Locales :</strong> broken, empty_file, helpers, main, models, test_basic, tests, user, utils</li>
+<li><strong>Déclarées :</strong> flask, requests</li>
+<li><strong>Déclarées non utilisées :</strong> flask</li>
+<li><strong>Utilisées non déclarées :</strong> SUPPORTED_FORMATS, User, add, config</li>
+</ul>
+
+<h2>Points d'attention</h2>
+<ul><li>aucun point d'attention</li></ul>
+
+</body>
+</html>

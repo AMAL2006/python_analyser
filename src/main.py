@@ -1,143 +1,91 @@
-"""point d'entrée CLI est python -m src.main <chemin> [options]
- il assemble les briques des autres modules et imprime ou écrit le rapport c'est volontaire
-toute la logique vit dans scanner/parser/dependencies/structure/reporter"""
-
-from __future__ import annotations
+ #!/usr/bin/env python3
+# point d'entrée de l'analyseur de projets Python
 
 import argparse
+import os
 import sys
-from pathlib import Path
 
-from .config import AnalyzerConfig, LARGE_FILE, NEARLY_EMPTY
-from .dependencies import analyze_dependencies
-from .parser import analyze_python_files
-from .reporter import ReportData, render_report, write_report
-from .scanner import scan_project
-from .structure import analyze_structure
+from config import SUPPORTED_FORMATS
+from scanner import scan_project
+from parser import analyze_files, find_largest_functions, find_largest_classes
+from dependencies import analyze_dependencies
+from structure import analyze_structure
+from reporter import generate_report
 
 
-def build_parser():
-    """construit le parseur d'arguments"""
-    p = argparse.ArgumentParser(
-        prog="python_analyzer",
-        description="Analyse un projet Python et génère un rapport",
+def parse_args(argv=None):
+    # définit et lit les arguments de la ligne de commande
+    parser = argparse.ArgumentParser(
+        description="Analyse un projet Python et génère un rapport"
     )
-    p.add_argument("path", help="chemin du projet à analyser")
-    p.add_argument(
-        "-f", "--format",
-        choices=["txt", "json", "html"],
+    parser.add_argument(
+        "path",
+        help="chemin du répertoire du projet à analyser",
+    )
+    parser.add_argument(
+        "--format",
+        choices=SUPPORTED_FORMATS,
         default="txt",
         help="format du rapport (défaut : txt)",
     )
-    p.add_argument(
-        "-o", "--output",
-        default=None,
-        help="fichier de sortie (défaut : affichage terminal)",
+    parser.add_argument(
+        "--output",
+        help="chemin du fichier de sortie (défaut : rapport.<format>)",
     )
-    p.add_argument(
+    parser.add_argument(
         "--exclude",
-        nargs="*",
-        default=[],
-        help="dossiers supplémentaires à ignorer",
+        default="",
+        help="répertoires supplémentaires à exclure, séparés par des virgules",
     )
-    p.add_argument(
-        "--large-threshold",
-        type=int,
-        default=LARGE_FILE,
-        help=f"seuil en lignes pour un fichier volumineux (défaut : {LARGE_FILE})",
-    )
-    p.add_argument(
-        "--empty-threshold",
-        type=int,
-        default=NEARLY_EMPTY,
-        help=f"seuil en lignes pour un fichier quasi-vide (défaut : {NEARLY_EMPTY})",
-    )
-    p.add_argument(
-        "--project-name",
-        default=None,
-        help="nom du projet (défaut : nom du dossier)",
-    )
-    return p
+    return parser.parse_args(argv)
 
 
-def analyze(path, fmt="txt", output=None, excludes=None,
-            large_threshold=LARGE_FILE, empty_threshold=NEARLY_EMPTY,
-            project_name=None):
-    """pipeline scan -> parse -> deps -> structure -> ReportData
-     séparé de main() pour pouvoir être appelé depuis les tests sans passer par la ligne de commande"""
-    root = Path(path).resolve()
+def run_analysis(path, fmt, output, extra_excluded):
+    # orchestre les différentes étapes de l'analyse
+    if not os.path.isdir(path):
+        print(f"erreur : '{path}' n'est pas un répertoire valide", file=sys.stderr)
+        return 1
 
-    config = AnalyzerConfig(
-        root_path=str(root),
-        large_file_threshold=large_threshold,
-        empty_file_threshold=empty_threshold,
-        report_format=fmt,
-    )
-    if excludes:
-        config.excluded_dirs.update(excludes)
+    print(f"Analyse du projet : {path}")
 
-    # scanner 
-    scan = scan_project(config)
+    print("  [1/5] parcours des fichiers ...")
+    scan_result = scan_project(path, extra_excluded)
 
-    #analyser chaque fichier .py
-    analyses = analyze_python_files(scan, config)
+    print("  [2/5] analyse des fichiers Python ...")
+    analyses = analyze_files(scan_result.python_files)
 
-    # regarder les dépendances
-    config_paths = [c.path for c in scan.config_files]
-    deps = analyze_dependencies(
-        analyses, config_paths,
-        project_name=project_name or root.name,
+    print("  [3/5] analyse des dépendances ...")
+    dependencies = analyze_dependencies(scan_result, analyses)
+
+    print("  [4/5] analyse de la structure ...")
+    structure = analyze_structure(scan_result, analyses)
+
+    print("  [5/5] génération du rapport ...")
+    largest_funcs = find_largest_functions(analyses)
+    largest_classes = find_largest_classes(analyses)
+
+    output_path = output or f"rapport.{fmt}"
+    final_path = generate_report(
+        fmt, scan_result, analyses, dependencies, structure,
+        largest_funcs, largest_classes, output_path,
     )
 
-    #regarder la structure
-    structure = analyze_structure(scan, analyses, config)
-
-    #on emballe tout
-    data = ReportData(
-        project_name=project_name or root.name,
-        project_root=str(root),
-        scan=scan,
-        analyses=analyses,
-        dependencies=deps,
-        structure=structure,
-    )
-
-    if output:
-        write_report(data, fmt, output)
-
-    return data
+    print(f"Rapport généré : {final_path}")
+    return 0
 
 
 def main(argv=None):
-    """renvoie un code de sortie (0 = ok)"""
-    args = build_parser().parse_args(argv)
+    # fonction principale
+    args = parse_args(argv)
+    extra = set()
+    if args.exclude:
+        extra = {d.strip() for d in args.exclude.split(",") if d.strip()}
 
     try:
-        data = analyze(
-            path=args.path,
-            fmt=args.format,
-            output=args.output,
-            excludes=args.exclude,
-            large_threshold=args.large_threshold,
-            empty_threshold=args.empty_threshold,
-            project_name=args.project_name,
-        )
-    except FileNotFoundError as e:
-        print(f"[erreur] {e}", file=sys.stderr)
-        return 1
-    except NotADirectoryError as e:
-        print(f"[erreur] {e}", file=sys.stderr)
-        return 1
-    except Exception as e:  #gerer leserreurs inattendues
-        print(f"[erreur inattendue] {e}", file=sys.stderr)
+        return run_analysis(args.path, args.format, args.output, extra)
+    except Exception as e:
+        print(f"erreur inattendue : {e}", file=sys.stderr)
         return 2
-
-    if args.output:
-        print(f"Rapport écrit dans {args.output}")
-    else:
-        print(render_report(data, args.format))
-
-    return 0
 
 
 if __name__ == "__main__":

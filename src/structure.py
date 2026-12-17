@@ -1,108 +1,100 @@
-"""Analyse de la structure générale du projet
+# analyse de l'organisation générale du projet
 
-Ce module ne lit pas les fichiers .py (c'est le rôle de parser.py)
-Il regarde plutôt la forme du projet : quels fichiers sont
-"principaux" lesquels sont anormalement gros ou vides, quels
-répertoires ne contiennent aucun .py et il produit l'arborescence
-textuelle qu'on mettra dans le rapport
-"""
-
-from __future__ import annotations
-
+import os
 from dataclasses import dataclass, field
-from pathlib import Path
+from typing import Dict, List
 
-from .config import AnalyzerConfig, MAIN_FILES
-from .parser import FileAnalysis
-from .scanner import ScanResult
+from config import LARGE_CODE_THRESHOLD, is_main_file
 
 
 @dataclass
 class StructureReport:
-    main_files: list[str] = field(default_factory=list)
-    large_files: list[str] = field(default_factory=list)
-    empty_files: list[str] = field(default_factory=list)
-    unused_dirs: list[str] = field(default_factory=list)
-    warnings: list[str] = field(default_factory=list)
-    tree: str = ""
+    # rapport sur la structure du projet
+    main_files: List[str] = field(default_factory=list)
+    large_code_files: List[str] = field(default_factory=list)
+    empty_files: List[str] = field(default_factory=list)
+    unreadable_files: List[str] = field(default_factory=list)
+    dir_file_counts: Dict[str, int] = field(default_factory=dict)
+    empty_dirs: List[str] = field(default_factory=list)
+    warnings: List[str] = field(default_factory=list)
+    tree_lines: List[str] = field(default_factory=list)
 
 
-def _build_tree(scan, root):
-    """Construit une représentation textuelle de l'arborescence
+def build_tree_lines(root, excluded):
+    # construit une représentation textuelle de l'arborescence
+    lines = []
+    root_name = os.path.basename(os.path.abspath(root))
+    lines.append(root_name + "/")
 
-    J'affiche le nom de la racine les répertoires et les
-    fichiers l'indentation est calculée à partir du nombre de '/'
-    dans le chemin relatif : simple et suffisant pour un rapport
-    """
-    lines = [root.name + "/"]
+    def walk(current, prefix):
+        try:
+            entries = sorted(os.listdir(current))
+        except OSError:
+            return
+        entries = [e for e in entries if e not in excluded]
+        dirs = [e for e in entries if os.path.isdir(os.path.join(current, e))]
+        files = [e for e in entries if os.path.isfile(os.path.join(current, e))]
 
-    for directory in sorted(scan.directories):
-        depth = directory.count("/") + 1
-        lines.append("  " * depth + Path(directory).name + "/")
+        items = dirs + files
+        for i, item in enumerate(items):
+            is_last = i == len(items) - 1
+            connector = "└── " if is_last else "├── "
+            full = os.path.join(current, item)
+            if os.path.isdir(full):
+                lines.append(prefix + connector + item + "/")
+                new_prefix = prefix + ("    " if is_last else "│   ")
+                walk(full, new_prefix)
+            else:
+                lines.append(prefix + connector + item)
 
-    for f in sorted(scan.all_files, key=lambda x: x.relative_path):
-        depth = f.relative_path.count("/")
-        lines.append("  " * (depth + 1) + Path(f.relative_path).name)
-
-    return "\n".join(lines)
+    walk(root, "")
+    return lines
 
 
-def analyze_structure(scan, analyses, config):
-    """analyse la forme du projet et renvoie un StructureReport"""
+def analyze_structure(scan_result, analyses):
+    # produit un StructureReport à partir du scan et des analyses
     report = StructureReport()
-    root = Path(scan.root)
-    report.tree = _build_tree(scan, root)
 
-    #Fichiers principaux (main.py, __init__.py, etc.)
-    for info in scan.python_files:
-        name = Path(info.relative_path).name
-        if name in MAIN_FILES:
+    # fichiers principaux
+    for info in scan_result.python_files:
+        base = os.path.basename(info.relative_path)
+        if is_main_file(base):
             report.main_files.append(info.relative_path)
 
-    #Fichiers volumineux et quasi-vides
+    # fichiers avec beaucoup de code, vides ou illisibles
     for analysis in analyses:
-        if analysis.total_lines >= config.large_file_threshold:
-            report.large_files.append(analysis.relative_path)
-        if analysis.total_lines <= config.empty_file_threshold:
+        if analysis.is_empty:
             report.empty_files.append(analysis.relative_path)
-
-    #répertoires qui ne contiennent aucun .py (directement ou non)
-    #on construit l'ensemble des chemins de dossiers qui contiennent
-    #au moins un .py quelque part en dessous
-    dirs_with_py = set()
-    for info in scan.python_files:
-        parts = Path(info.relative_path).parts[:-1]
-        for i in range(1, len(parts) + 1):
-            dirs_with_py.add("/".join(parts[:i]))
-
-    for directory in scan.directories:
-        if directory not in dirs_with_py:
-            report.unused_dirs.append(directory)
-
-    #avertissements basiques
-    #pas de __init__.py le projet n'est probablement pas un package.
-    if not any(Path(a.relative_path).name == "__init__.py" for a in analyses):
-        report.warnings.append(
-            "Aucun __init__.py détecté, le projet n'est peut-être pas un package"
-        )
-
-    #pas de fichier de config c'est bizare pour un vrai projet
-    if not scan.config_files:
-        report.warnings.append(
-            "aucun fichier de configuration (requirements.txt pyproject.toml...)"
-        )
-
-    #remonte les erreurs du parser dans les warnings
-    for analysis in analyses:
         if analysis.parse_error:
-            report.warnings.append(
-                f"Syntaxe invalide dans {analysis.relative_path} : "
-                f"{analysis.parse_error}"
-            )
-        if analysis.read_error:
-            report.warnings.append(
-                f"Fichier illisible {analysis.relative_path} : "
-                f"{analysis.read_error}"
-            )
+            report.unreadable_files.append(analysis.relative_path)
+        if analysis.code_lines > LARGE_CODE_THRESHOLD:
+            report.large_code_files.append(analysis.relative_path)
+
+    # compte les fichiers Python par répertoire
+    for info in scan_result.python_files:
+        d = os.path.dirname(info.relative_path) or "."
+        report.dir_file_counts[d] = report.dir_file_counts.get(d, 0) + 1
+
+    # repère les répertoires sans fichier Python direct
+    for d in scan_result.directories:
+        count = report.dir_file_counts.get(d, 0)
+        if count == 0:
+            report.empty_dirs.append(d)
+
+    # avertissements
+    if not report.main_files:
+        report.warnings.append("aucun fichier principal détecté (main.py, __init__.py, etc)")
+    if report.empty_files:
+        report.warnings.append(f"{len(report.empty_files)} fichier(s) Python vide(s)")
+    if report.unreadable_files:
+        report.warnings.append(f"{len(report.unreadable_files)} fichier(s) illisible(s) ou mal formé(s)")
+    if report.empty_dirs:
+        report.warnings.append(f"{len(report.empty_dirs)} répertoire(s) sans fichier Python direct")
+    if not any("tests" in d for d in report.dir_file_counts):
+        report.warnings.append("aucun répertoire de tests détecté")
+
+    # arborescence textuelle
+    excluded = set(scan_result.directories) - set(scan_result.directories)
+    report.tree_lines = build_tree_lines(scan_result.root, set())
 
     return report

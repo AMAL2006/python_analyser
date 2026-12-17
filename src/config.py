@@ -1,79 +1,77 @@
-"""Tout ce qui est constantes et réglages vit ici
+﻿# configuration globale de l'application
 
-J'ai mis les seuils en haut pour qu'on puisse les changer sans
-aller fouiller dans le reste du code
-"""
+import os
+SUPPORTED_FORMATS = ("txt", "html", "json")
 
-from __future__ import annotations
-
-from dataclasses import dataclass, field
-
-# Dossiers qu'on ne veut jamais voir dans l'analyse. La liste peut
-# grandir au fil des projets mais ces cas couvrent 95% des besoins
-EXCLUDED_DIRS = {
-    ".git", ".hg", ".svn",
-    "venv", ".venv", "env", ".env",
-    "__pycache__", ".pytest_cache", ".mypy_cache", ".tox",
-    "node_modules", "build", "dist", ".eggs",
-    ".idea", ".vscode",
+# repertoires exclus par defaut lors du parcours
+DEFAULT_EXCLUDED_DIRS = {
+    ".git",
+    "venv",
+    ".venv",
+    "env",
+    "__pycache__",
+    ".pytest_cache",
+    ".mypy_cache",
+    "node_modules",
+    "build",
+    "dist",
+    ".idea",
+    ".vscode",
 }
 
-# Fichiers de config qu'on reconnaît Utilisé par le scanner pour
-# les classer à part des autres fichiers
+# extensions de fichiers de configuration reconnues
 CONFIG_FILES = {
-    "requirements.txt", "setup.py", "setup.cfg", "pyproject.toml",
-    "Pipfile", "Pipfile.lock", "poetry.lock", "tox.ini",
-    ".flake8", ".pylintrc", "mypy.ini", ".pre-commit-config.yaml",
-    "MANIFEST.in",
+    "requirements.txt",
+    "setup.py",
+    "setup.cfg",
+    "pyproject.toml",
+    "Pipfile",
+    "tox.ini",
+    ".flake8",
+    ".pylintrc",
 }
 
-# Noms de fichiers qu'on considère "principaux" dans un projet Python
-# C'est arbitraire, mais ça marche bien pour repérer les points d'entrée
+# seuil en octets au-delà duquel un fichier est considéré comme volumineux
+LARGE_FILE_THRESHOLD = 100 * 1024  # 100 Ko
+
+# seuil en nombre de lignes au-delà duquel un fichier est considéré comme gros
+LARGE_CODE_THRESHOLD = 300
+
+# seuil en nombre de lignes pour signaler une fonction trop longue
+LONG_FUNCTION_THRESHOLD = 50
+
+# noms de fichiers principaux reconnus
 MAIN_FILES = {
-    "main.py", "__main__.py", "app.py", "run.py", "manage.py",
-    "wsgi.py", "asgi.py", "conftest.py", "__init__.py",
+    "main.py",
+    "__init__.py",
+    "__main__.py",
+    "app.py",
+    "run.py",
+    "manage.py",
 }
 
-# Seuils par défaut Modifiables en ligne de commande
-LARGE_FILE = 500          # lignes
-NEARLY_EMPTY = 5          # lignes
-LONG_FUNCTION = 50        # lignes
-
-# Liste des modules de la stdlib distinguer
-# une dépendance externe d'un import standard 
-STDLIB = {
-    "abc", "argparse", "ast", "asyncio", "base64", "bisect", "builtins",
-    "calendar", "collections", "concurrent", "configparser", "contextlib",
-    "copy", "csv", "ctypes", "dataclasses", "datetime", "decimal", "difflib",
-    "dis", "email", "enum", "errno", "faulthandler", "filecmp", "fileinput",
-    "fnmatch", "fractions", "ftplib", "functools", "gc", "getopt", "getpass",
-    "gettext", "glob", "gzip", "hashlib", "heapq", "hmac", "html", "http",
-    "imaplib", "importlib", "inspect", "io", "ipaddress", "itertools", "json",
-    "keyword", "linecache", "locale", "logging", "lzma", "mailbox", "math",
-    "mimetypes", "multiprocessing", "numbers", "operator", "os", "pathlib",
-    "pickle", "pkgutil", "platform", "plistlib", "poplib", "posixpath",
-    "pprint", "profile", "pstats", "pty", "pwd", "queue", "quopri", "random",
-    "re", "readline", "reprlib", "resource", "sched", "secrets", "select",
-    "selectors", "shelve", "shlex", "shutil", "signal", "site", "smtplib",
-    "socket", "socketserver", "sqlite3", "ssl", "stat", "statistics",
-    "string", "stringprep", "struct", "subprocess", "sys", "sysconfig",
-    "tarfile", "tempfile", "textwrap", "threading", "time", "timeit",
-    "tkinter", "token", "tokenize", "tomllib", "trace", "traceback",
-    "tracemalloc", "tty", "turtle", "types", "typing", "unicodedata",
-    "unittest", "urllib", "uuid", "venv", "warnings", "wave", "weakref",
-    "webbrowser", "xml", "xmlrpc", "zipapp", "zipfile", "zipimport", "zlib",
-    "zoneinfo",
-}
+# formats de rapport supportés
+SUPPORTED_FORMATS = ("txt", "html", "json")
 
 
-@dataclass
-class AnalyzerConfig:
-    """Config passée de main() aux modules d'analyse"""
+def get_excluded_dirs(extra=None):
+    # retourne l'ensemble des répertoires à exclure
+    excluded = set(DEFAULT_EXCLUDED_DIRS)
+    if extra:
+        excluded.update(extra)
+    return excluded
 
-    root_path: str
-    excluded_dirs: set[str] = field(default_factory=lambda: set(EXCLUDED_DIRS))
-    large_file_threshold: int = LARGE_FILE
-    empty_file_threshold: int = NEARLY_EMPTY
-    long_function_threshold: int = LONG_FUNCTION
-    report_format: str = "txt"
-    output_path: str | None = None
+
+def is_config_file(filename):
+    # vérifie si un fichier fait partie des fichiers de configuration connus
+    return filename in CONFIG_FILES
+
+
+def is_main_file(filename):
+    # vérifie si un fichier est un point d'entrée probable
+    return filename in MAIN_FILES
+
+
+def is_large_file(size_bytes):
+    # indique si un fichier dépasse le seuil de taille
+    return size_bytes > LARGE_FILE_THRESHOLD
